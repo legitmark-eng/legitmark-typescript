@@ -22,6 +22,28 @@ jobs:
       - name: Fetch tags
         run: git fetch --tags --force --prune
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Upgrade npm for Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Build
+        run: npm run build
+
       - name: Determine next version (YY.M.VERSION)
         id: tag
         run: |
@@ -41,7 +63,7 @@ jobs:
           echo "new_tag=$NEW_TAG" >> "$GITHUB_OUTPUT"
           echo "Computed version: $NEW_TAG (latest existing: ${LATEST:-none})"
 
-      - name: Bump version and tag
+      - name: Bump version
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -49,34 +71,15 @@ jobs:
           npm version "${{ steps.tag.outputs.new_tag }}" --no-git-tag-version --allow-same-version
           git add package.json package-lock.json 2>/dev/null || git add package.json
           git commit -m "chore: bump version to ${{ steps.tag.outputs.new_tag }}" || echo "No changes to commit"
-          git tag "${{ steps.tag.outputs.new_tag }}"
-          git push origin --tags
-          git push origin main 2>/dev/null || echo "::warning::Could not push version bump (branch protection). Tag created successfully."
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Upgrade npm for Trusted Publishing
-        run: npm install -g npm@latest
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Run unit tests
-        run: npm run test:unit
-
-      - name: Build
-        run: npm run build
 
       - name: Publish to npm
         run: npm publish --access public --provenance
+
+      - name: Tag and push release
+        run: |
+          git tag "${{ steps.tag.outputs.new_tag }}"
+          git push origin --tags
+          git push origin main 2>/dev/null || echo "::warning::Could not push version bump (branch protection). Tag created successfully."
 
       - name: Create GitHub Release
         env:
