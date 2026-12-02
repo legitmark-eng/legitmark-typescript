@@ -2,13 +2,22 @@ name: Publish to npm
 
 on:
   workflow_dispatch:
-  pull_request_target:
-    types: [closed]
+  # npm Trusted Publishing OIDC does not work with pull_request_target (registry 404).
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
 
 jobs:
   publish:
     name: Publish
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+        !startsWith(github.event.head_commit.message, 'chore: bump version'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
